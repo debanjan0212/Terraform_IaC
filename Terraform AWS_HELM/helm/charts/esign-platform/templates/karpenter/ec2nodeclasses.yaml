@@ -1,0 +1,15 @@
+{{- range $name, $config := .Values.karpenter.ec2nodeclasses }}
+---
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: {{ $config.nameOverride | default ($name | replace "_" "-") }}
+  labels:
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  {{- if $config.spec }}
+  {{- toYaml $config.spec | nindent 2 }}
+  {{- end }}
+{{- end }}
+

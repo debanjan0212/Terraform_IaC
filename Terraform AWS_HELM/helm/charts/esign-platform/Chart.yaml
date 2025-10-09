@@ -1,0 +1,14 @@
+apiVersion: v2
+name: esign-platform
+description: ESign Platform Infrastructure Resources - Storage, Namespaces, Karpenter, and Configuration
+type: application
+version: 0.1.0
+appVersion: "1.0"
+keywords:
+  - platform
+  - infrastructure
+  - storage
+  - karpenter
+maintainers:
+  - name: ESign Platform Team
+

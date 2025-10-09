@@ -1,0 +1,44 @@
+{{- range $name, $config := .Values.persistentvolumes }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $config.nameOverride | default ($name | replace "_" "-") }}
+  labels:
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  capacity:
+    storage: {{ $config.size }}
+  accessModes:
+    - {{ $config.accessMode | default "ReadWriteOnce" }}
+  persistentVolumeReclaimPolicy: {{ $config.persistentVolumeReclaimPolicy | default "Retain" }}
+  storageClassName: {{ $config.storageClassName | default "gp3" }}
+  {{- if $config.volumeMode }}
+  volumeMode: {{ $config.volumeMode }}
+  {{- end }}
+  {{- if $config.claimRef }}
+  claimRef:
+    name: {{ $config.claimRef.name }}
+    namespace: {{ $config.claimRef.namespace }}
+  {{- end }}
+  {{- if $config.nodeAffinity }}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: topology.kubernetes.io/zone
+          operator: In
+          values:
+          {{- range $config.nodeAffinity.zones }}
+          - {{ . }}
+          {{- end }}
+  {{- end }}
+  csi:
+    driver: {{ $config.csi.driver }}
+    volumeHandle: {{ $config.csi.volumeHandle }}
+    {{- if $config.csi.fsType }}
+    fsType: {{ $config.csi.fsType }}
+    {{- end }}
+{{- end }}
+

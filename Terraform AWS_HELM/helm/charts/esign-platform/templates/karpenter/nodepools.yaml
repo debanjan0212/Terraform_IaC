@@ -1,0 +1,27 @@
+{{- range $name, $config := .Values.karpenter.nodepools }}
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: {{ $config.nameOverride | default ($name | replace "_" "-") }}
+  labels:
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  {{- if $config.template }}
+  template:
+    {{- toYaml $config.template | nindent 4 }}
+  {{- end }}
+  {{- if $config.limits }}
+  limits:
+    {{- toYaml $config.limits | nindent 4 }}
+  {{- end }}
+  {{- if $config.disruption }}
+  disruption:
+    {{- toYaml $config.disruption | nindent 4 }}
+  {{- end }}
+  {{- if $config.weight }}
+  weight: {{ $config.weight }}
+  {{- end }}
+{{- end }}
+

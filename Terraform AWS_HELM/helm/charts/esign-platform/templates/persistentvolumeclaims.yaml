@@ -1,0 +1,27 @@
+{{- range $name, $config := .Values.persistentvolumeclaims }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $config.nameOverride | default ($name | replace "_" "-") }}
+  namespace: {{ $config.namespaceOverride | default "default" }}
+  labels:
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  accessModes:
+    - {{ $config.accessMode | default "ReadWriteOnce" }}
+  resources:
+    requests:
+      storage: {{ $config.size }}
+  {{- if $config.storageClassName }}
+  storageClassName: {{ $config.storageClassName }}
+  {{- end }}
+  {{- if $config.volumeName }}
+  volumeName: {{ $config.volumeName }}
+  {{- end }}
+  {{- if $config.volumeMode }}
+  volumeMode: {{ $config.volumeMode }}
+  {{- end }}
+{{- end }}
+

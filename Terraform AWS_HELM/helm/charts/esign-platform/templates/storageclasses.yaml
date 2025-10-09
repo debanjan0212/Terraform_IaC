@@ -1,0 +1,21 @@
+{{- range $name, $config := .Values.storageclasses }}
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ $config.nameOverride | default ($name | replace "_" "-") }}
+  labels:
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+provisioner: {{ $config.provisioner }}
+{{- if $config.parameters }}
+parameters:
+  {{- toYaml $config.parameters | nindent 2 }}
+{{- end }}
+volumeBindingMode: {{ $config.volumeBindingMode | default "WaitForFirstConsumer" }}
+allowVolumeExpansion: {{ $config.allowVolumeExpansion | default true }}
+{{- if $config.reclaimPolicy }}
+reclaimPolicy: {{ $config.reclaimPolicy }}
+{{- end }}
+{{- end }}
+

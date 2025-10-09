@@ -1,0 +1,23 @@
+{{- range $name, $config := .Values.cert_manager.clusterissuers }}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ $config.nameOverride | default ($name | replace "_" "-") }}
+  labels:
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  acme:
+    server: {{ $config.server | default "https://acme-v02.api.letsencrypt.org/directory" }}
+    {{- if $config.email }}
+    email: {{ $config.email }}
+    {{- end }}
+    privateKeySecretRef:
+      name: {{ if $config.privateKeySecretRef }}{{ $config.privateKeySecretRef.name }}{{ else }}{{ printf "%s-key" ($name | replace "_" "-") }}{{ end }}
+    {{- if $config.solvers }}
+    solvers:
+      {{- toYaml $config.solvers | nindent 6 }}
+    {{- end }}
+{{- end }}
+

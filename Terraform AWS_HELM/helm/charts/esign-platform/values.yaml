@@ -1,0 +1,127 @@
+# ESign Platform Configuration Values
+
+# Cert-Manager ClusterIssuers
+cert_manager:
+  clusterissuers: {}
+    # letsencrypt_prod:
+    #   email: admin@esign.local
+    #   server: https://acme-v02.api.letsencrypt.org/directory
+    #   solvers:
+    #     - dns01:
+    #         route53: {}
+    
+    # letsencrypt_staging:
+    #   email: admin@esign.local
+    #   server: https://acme-staging-v02.api.letsencrypt.org/directory
+    #   solvers:
+    #     - dns01:
+    #         route53: {}
+
+# External Secrets Operator ClusterSecretStores
+external_secrets_operator:
+  clustersecretstores: {}
+    # default:
+    #   provider:
+    #     aws:
+    #       service: SecretsManager
+    #       region: ap-southeast-1
+    #       auth:
+    #         jwt:
+    #           serviceAccountRef:
+    #             name: external-secrets
+    #             namespace: kube-system
+
+# Karpenter Configuration
+karpenter:
+  ec2nodeclasses: {}
+    # default:
+    #   spec:
+    #     role: KarpenterNodeRole-esign-terraform-dev
+    #     amiSelectorTerms:
+    #       - alias: al2023@latest
+    #     subnetSelectorTerms:
+    #       - tags:
+    #           karpenter.sh/discovery: esign-terraform-dev
+    #     securityGroupSelectorTerms:
+    #       - tags:
+    #           karpenter.sh/discovery: esign-terraform-dev
+    #     tags:
+    #       karpenter.sh/discovery: esign-terraform-dev
+
+  nodepools: {}
+    # default:
+    #   template:
+    #     spec:
+    #       nodeClassRef:
+    #         group: karpenter.k8s.aws
+    #         kind: EC2NodeClass
+    #         name: default
+    #       requirements:
+    #         - key: kubernetes.io/arch
+    #           operator: In
+    #           values: ["amd64"]
+    #         - key: kubernetes.io/os
+    #           operator: In
+    #           values: ["linux"]
+    #         - key: karpenter.sh/capacity-type
+    #           operator: In
+    #           values: ["on-demand"]
+    #   limits:
+    #     cpu: 100
+
+# Storage Classes
+storageclasses: {}
+  # gp3:
+  #   provisioner: ebs.csi.aws.com
+  #   parameters:
+  #     type: gp3
+  #     encrypted: "true"
+  #   volumeBindingMode: WaitForFirstConsumer
+  #   allowVolumeExpansion: true
+
+# Namespaces to create
+namespaces: []
+  # - dev
+  # - kong
+  # - monitoring
+  # - platform-tools
+
+# Persistent Volumes (bind to pre-created EBS/EFS)
+persistentvolumes: {}
+  # jenkins:
+  #   accessMode: ReadWriteOnce
+  #   size: 20Gi
+  #   csi:
+  #     driver: ebs.csi.aws.com
+  #     volumeHandle: vol-xxxxx
+  #   claimRef:
+  #     name: jenkins
+  #     namespace: platform-tools
+  #   storageClassName: gp3
+  #   persistentVolumeReclaimPolicy: Retain
+
+# Persistent Volume Claims
+persistentvolumeclaims: {}
+  # jenkins:
+  #   nameOverride: jenkins
+  #   namespaceOverride: platform-tools
+  #   accessMode: ReadWriteOnce
+  #   size: 20Gi
+  #   storageClassName: gp3
+  #   volumeName: jenkins
+
+# Secrets
+secrets: {}
+  # example:
+  #   nameOverride: example
+  #   namespaceOverride: default
+  #   type: Opaque
+  #   data: {}
+
+# Service Accounts
+serviceaccounts: {}
+  # example:
+  #   nameOverride: example
+  #   namespaceOverride: default
+  #   annotations: {}
+
