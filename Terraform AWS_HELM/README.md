@@ -23,7 +23,7 @@ This project provisions a complete enterprise-ready Kubernetes platform on AWS E
 ```
 environments/dev/          # All infrastructure code in one environment directory
 ├── 00-versions.tf         # Terraform/provider versions
-├── 01-backend.tf          # State management (local/S3)
+├── 01-backend.tf          # State management (S3 + DynamoDB lock)
 ├── 02-providers.tf        # AWS, Kubernetes, Helm providers
 ├── 03-variables.tf        # Input variables with validation
 ├── 04-locals.tf           # Computed values and common tags
@@ -33,13 +33,14 @@ environments/dev/          # All infrastructure code in one environment director
 ├── 08-namespaces.tf       # Kubernetes namespaces
 ├── 09-helm-core.tf        # Core infrastructure (storage, ingress, Karpenter)
 ├── 10-outputs.tf          # Cluster info and access commands
-├── 11-ebs-volumes.tf      # EBS volumes (optional pre-created)
+├── 11-ebs-volumes.tf      # EBS volumes (always pre-created)
 ├── 12-efs.tf              # EFS filesystem (shared storage)
 ├── 13-s3-loki.tf          # S3 bucket for logs
 ├── 14-helm-monitoring.tf  # Prometheus, Grafana, Loki
-├── 15-helm-cicd.tf        # Jenkins, ArgoCD
-└── terraform.tfvars       # Environment values
+└── 15-helm-cicd.tf        # Jenkins, ArgoCD
 ```
+
+`terraform.tfvars` is not in the repo (`.gitignore` ignores `*.tfvars`). Create it yourself if you want to override defaults.
 
 **Why this structure?**
 - ✅ Numbered files show clear deployment order
@@ -69,7 +70,7 @@ environments/dev/          # All infrastructure code in one environment director
 # Using official AWS modules
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 5.0"
+  version = "~> 5.15"
   ...
 }
 
@@ -85,20 +86,19 @@ module "eks" {
 - No need to reinvent the wheel
 - Easier for new team members to understand
 
-### **3. IRSA for All AWS Access (No Hardcoded Credentials)**
+### **3. IRSA for All AWS Access (No AWS Keys in Code)**
 
 ```hcl
-# Example: EBS CSI Driver needs AWS permissions
+# Example: EBS CSI Driver needs AWS permissions (07-iam-irsa.tf)
 module "ebs_csi_irsa_role" {
-  source = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
-  
-  role_name = "ebs-csi-irsa-dev"
-  role_policy_arns = {
-    policy = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
-  }
-  
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
+  version = "~> 5.48"
+
+  role_name             = "${local.cluster_name}-ebs-csi-driver"
+  attach_ebs_csi_policy = true
+
   oidc_providers = {
-    main = {
+    ex = {
       provider_arn = module.eks.oidc_provider_arn
       namespace_service_accounts = ["kube-system:ebs-csi-controller-sa"]
     }
@@ -115,11 +115,13 @@ module "ebs_csi_irsa_role" {
 ### **4. Feature Flags for Everything**
 
 ```hcl
-# In terraform.tfvars - toggle any component on/off
-enable_prometheus = true
-enable_jenkins    = true
-enable_kong       = true
+# In terraform.tfvars - toggle Helm components on/off
+enable_monitoring_stack = true
+enable_jenkins          = true
+enable_kong             = true
 ```
+
+The `esign-platform` chart, EBS volumes, EFS and the Loki S3 bucket have no toggle. The platform chart creates cert-manager, External Secrets and Karpenter objects, so it needs those three toggles left on.
 
 **Benefits:**
 - Easy to test incrementally
@@ -131,7 +133,7 @@ enable_kong       = true
 ## 📦 What's Deployed (15 Components)
 
 ### **Infrastructure Foundation**
-1. **VPC** - Private networking with 2 AZs, NAT Gateway, VPC endpoints
+1. **VPC** - Private networking with 3 AZs, single NAT Gateway, no VPC endpoints
 2. **EKS Cluster** - Kubernetes 1.33 with 2 managed node groups
 3. **EBS CSI Driver** - Dynamic volume provisioning (via Helm)
 4. **EFS CSI Driver** - Shared filesystem storage
@@ -145,7 +147,7 @@ enable_kong       = true
 
 ### **Networking**
 10. **Ingress NGINX** - Internal ingress controller
-11. **Kong API Gateway** - External API gateway with rate limiting
+11. **Kong API Gateway** - External API gateway (internet-facing NLB)
 
 ### **Observability**
 12. **Prometheus** - Metrics collection and alerting
@@ -178,7 +180,7 @@ enable_kong       = true
 
 ### **Network Security**
 - Private subnets for all workloads
-- VPC endpoints for S3, ECR, DynamoDB (no internet egress)
+- No VPC endpoints; AWS API traffic leaves through the NAT gateway
 - Security groups managed by AWS Load Balancer Controller
 - VPC Flow Logs to CloudWatch (7-day retention)
 
@@ -189,12 +191,12 @@ enable_kong       = true
 ### **Dynamic Provisioning (Current)**
 - All apps use PVCs → StorageClasses auto-create EBS volumes
 - Simplified for testing: volumes deleted on `terraform destroy`
-- StorageClasses: `gp3` (default), `gp3-encrypted`, `efs`
+- StorageClasses: `gp3`, `gp3-encrypted`, `efs` (none is marked as the cluster default)
 
-### **Static Provisioning (Optional)**
-- `11-ebs-volumes.tf` can pre-create PVs for production
-- Add `lifecycle { prevent_destroy = true }` to protect data
-- Requires `persistentVolumeReclaimPolicy: Retain`
+### **Static Provisioning (Always Created)**
+- `11-ebs-volumes.tf` always pre-creates 6 EBS volumes, and `09-helm-core.tf` always creates PVs for them (`persistentVolumeReclaimPolicy: Retain`)
+- The Prometheus, Grafana, Alertmanager and Loki charts request their own dynamic volumes, so these PVs may stay unbound
+- Uncomment `lifecycle { prevent_destroy = true }` to protect data
 
 ---
 
@@ -235,7 +237,7 @@ helm list -A
 ```bash
 # Grafana (monitoring dashboards)
 kubectl port-forward -n monitoring svc/kube-prometheus-stack-grafana 3000:80
-# Open: http://localhost:3000 (admin/prom-operator)
+# Open: http://localhost:3000 (user admin, password = grafana.adminPassword in 14-helm-monitoring.tf)
 
 # Jenkins (CI/CD)
 kubectl port-forward -n platform-tools svc/jenkins 8080:8080
@@ -267,8 +269,8 @@ kubectl port-forward -n platform-tools svc/argocd-server 8080:80
 # 1. Use Spot instances for app nodes (70% savings = ~$980/mo saved!)
 capacity_type = "SPOT"  # Changes $1,400 → $420/mo for app nodes
 
-# 2. Scale down when not in use (adjust desired_size)
-application_node_desired_size = 5  # Saves $700/mo (50% reduction)
+# 2. Scale down when not in use (min_size/desired_size of "application" in 06-eks.tf)
+desired_size = 5  # Saves $700/mo (50% reduction)
 
 # 3. Use smaller instance type if workload allows
 instance_types = ["t3.xlarge"]  # Saves ~$700/mo vs m5.xlarge
@@ -288,19 +290,21 @@ instance_types = ["t3.xlarge"]  # Saves ~$700/mo vs m5.xlarge
 172.20.0.0/16
 ├── Private: 172.20.0.0/20   (ap-southeast-1a) - Apps
 ├── Private: 172.20.16.0/20  (ap-southeast-1b) - Apps
+├── Private: 172.20.32.0/20  (ap-southeast-1c) - Apps
 ├── Public:  172.20.101.0/24 (ap-southeast-1a) - NAT/LB
-└── Public:  172.20.102.0/24 (ap-southeast-1b) - NAT/LB
+├── Public:  172.20.102.0/24 (ap-southeast-1b) - NAT/LB
+└── Public:  172.20.103.0/24 (ap-southeast-1c) - NAT/LB
 ```
 
 ### **EKS Add-ons (Native)**
-- VPC-CNI: v1.19.0-eksbuild.1
-- CoreDNS: v1.12.0-eksbuild.1
-- Kube-Proxy: v1.33.0-eksbuild.2
+- VPC-CNI: v1.18.5-eksbuild.1
+- CoreDNS: v1.11.3-eksbuild.1
+- Kube-Proxy: most recent (`most_recent = true`)
 - Pod Identity Agent: v1.3.4-eksbuild.1
 
 ### **Storage Classes**
-- **gp3** - Default, 3000 IOPS, 125 MB/s, `reclaimPolicy: Delete`
-- **gp3-encrypted** - Encrypted with default AWS KMS
+- **gp3** - gp3, encrypted, `WaitForFirstConsumer`, volume expansion on (not the cluster default)
+- **gp3-encrypted** - Same settings as `gp3`
 - **efs** - Shared storage for ReadWriteMany
 
 ---
@@ -348,9 +352,9 @@ terraform force-unlock <lock-id>
 ## 🚨 Production Readiness
 
 ### **Before Going to Production**
-- [ ] Enable S3 backend (`01-backend.tf`) with DynamoDB locking
-- [ ] Add 3rd Availability Zone
+- [ ] Create the S3 state bucket and DynamoDB lock table that `01-backend.tf` already points to
 - [ ] Multi-NAT Gateway (one per AZ)
+- [ ] Replace the plain-text Grafana, Jenkins and Kong PostgreSQL passwords
 - [ ] Enable `prevent_destroy` on storage resources
 - [ ] Configure Prometheus alerts
 - [ ] Set up backup strategy (Velero)
@@ -370,7 +374,7 @@ terraform force-unlock <lock-id>
 - Prometheus Stats
 
 ### **Log Aggregation**
-- **Loki**: Stores logs in S3 (30-day retention → Standard-IA → Glacier)
+- **Loki**: Stores logs in S3 (Standard-IA after 30 days, deleted after 90 days)
 - **Promtail**: DaemonSet collecting logs from all pods
 - **Query**: Via Grafana → Explore → Loki data source
 
@@ -381,14 +385,14 @@ terraform force-unlock <lock-id>
 ### **Why This Approach?**
 1. **Simplicity**: Flat file structure, numbered for clarity
 2. **Scalability**: Can handle 100+ microservices with Karpenter
-3. **Security**: IRSA for everything, no credentials in code
+3. **Security**: IRSA for everything, no AWS keys in code
 4. **Observability**: Full monitoring/logging stack from day 1
 5. **Cost-Effective**: Feature flags to disable unused components
 
 ### **Challenges Solved**
 1. **Toleration Errors** → Added to all Helm releases via `values` blocks
 2. **PVC Binding Issues** → Dynamic provisioning with StorageClasses
-3. **Destroy Failures** → Created cleanup script, added `force_destroy` for S3
+3. **Destroy Failures** → The Loki S3 bucket has no `force_destroy`; empty it (all versions) before `terraform destroy`
 4. **Version Compatibility** → Locked EKS module to v20.31, tested addon versions
 
 ### **What Makes This Production-Grade?**
@@ -396,7 +400,7 @@ terraform force-unlock <lock-id>
 - ✅ Security best practices (IRSA, private subnets)
 - ✅ Complete observability (metrics + logs)
 - ✅ Automated deployments (CI/CD ready)
-- ✅ Cost-optimized (Karpenter, spot instances)
+- ✅ Cost-optimized (Karpenter; all capacity is on-demand today)
 - ✅ Disaster recovery ready (persistent storage)
 
 ---
