@@ -42,7 +42,7 @@ Terraform AWS_Basic/
 ### ✅ **EKS Cluster Configuration**
 - **Name**: esign-terraform-dev
 - **Version**: 1.33
-- **Admin Access**: The IAM identity that runs `terraform apply` (`enable_cluster_creator_admin_permissions = true`). The `cluster_admin_arns` access entry is commented out.
+- **Admin Access**: The IAM identity that runs `terraform apply` (`enable_cluster_creator_admin_permissions = true`). No other access entries are defined.
 - **IRSA**: Enabled for all AWS service access
 - **Node Groups**: `platform` (1 × t3.medium) and `application` (2 × t3.medium)
 
