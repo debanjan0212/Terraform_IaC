@@ -26,7 +26,7 @@ module "eks" {
   cluster_addons = {
     # Core addons that need to be created BEFORE compute
     vpc-cni = {
-      most_recent = false
+      most_recent   = false
       addon_version = "v1.18.5-eksbuild.1"
       configuration_values = jsonencode({
         env = {
@@ -36,20 +36,20 @@ module "eks" {
         }
       })
     }
-    
+
     kube-proxy = {
       most_recent = true
       # addon_version = "v1.33.0-eksbuild.3"  # Use most recent instead
     }
-    
+
     eks-pod-identity-agent = {
-      most_recent = false
+      most_recent   = false
       addon_version = "v1.3.4-eksbuild.1"
     }
-    
+
     # CoreDNS - Critical for node startup and pod networking
     coredns = {
-      most_recent = false
+      most_recent   = false
       addon_version = "v1.11.3-eksbuild.1"
       configuration_values = jsonencode({
         replicaCount = 2
@@ -64,17 +64,17 @@ module "eks" {
         }
         # Add tolerations to schedule on platform nodes
         tolerations = [{
-          key = "platform"
+          key      = "platform"
           operator = "Equal"
-          value = "true"
-          effect = "NoSchedule"
+          value    = "true"
+          effect   = "NoSchedule"
         }]
         nodeSelector = {
           nodegroup = "platform"
         }
       })
     }
-    
+
     # EBS CSI Driver - Managed by Helm chart instead of EKS addon
     # aws-ebs-csi-driver = {
     #   most_recent = false

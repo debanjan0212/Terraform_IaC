@@ -147,7 +147,7 @@ resource "helm_release" "cert_manager" {
   }
 
   set {
-    name  = "tolerations"
+    name = "tolerations"
     value = yamlencode([{
       key      = "platform"
       operator = "Equal"
@@ -180,7 +180,7 @@ resource "helm_release" "external_secrets" {
   }
 
   set {
-    name  = "tolerations"
+    name = "tolerations"
     value = yamlencode([{
       key      = "platform"
       operator = "Equal"
@@ -256,7 +256,7 @@ resource "helm_release" "karpenter" {
   }
 
   set {
-    name  = "tolerations"
+    name = "tolerations"
     value = yamlencode([{
       key      = "platform"
       operator = "Equal"

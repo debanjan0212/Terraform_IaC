@@ -5,8 +5,8 @@ resource "aws_s3_bucket" "loki" {
   bucket = "${local.cluster_name}-loki-storage"
 
   tags = merge(local.common_tags, {
-    Name      = "${local.cluster_name}-loki-storage"
-    Component = "monitoring"
+    Name        = "${local.cluster_name}-loki-storage"
+    Component   = "monitoring"
     Application = "loki"
   })
 
@@ -53,11 +53,11 @@ resource "aws_s3_bucket_lifecycle_configuration" "loki" {
   rule {
     id     = "delete-old-logs"
     status = "Enabled"
-    
-    filter {}  # Apply to all objects
+
+    filter {} # Apply to all objects
 
     expiration {
-      days = 90  # Keep logs for 90 days
+      days = 90 # Keep logs for 90 days
     }
 
     noncurrent_version_expiration {
@@ -68,8 +68,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "loki" {
   rule {
     id     = "transition-to-ia"
     status = "Enabled"
-    
-    filter {}  # Apply to all objects
+
+    filter {} # Apply to all objects
 
     transition {
       days          = 30

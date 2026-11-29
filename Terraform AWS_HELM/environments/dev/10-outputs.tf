@@ -121,10 +121,10 @@ output "loki_s3_bucket" {
 output "service_endpoints_info" {
   description = "Information about service endpoints (check after deployment)"
   value = {
-    grafana      = "Run: kubectl get svc -n monitoring kube-prometheus-stack-grafana -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
-    argocd       = "Run: kubectl get svc -n platform-tools argocd-server -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
-    jenkins      = "Run: kubectl get svc -n platform-tools jenkins -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
-    kong_proxy   = "Run: kubectl get svc -n kong kong-proxy -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
+    grafana       = "Run: kubectl get svc -n monitoring kube-prometheus-stack-grafana -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
+    argocd        = "Run: kubectl get svc -n platform-tools argocd-server -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
+    jenkins       = "Run: kubectl get svc -n platform-tools jenkins -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
+    kong_proxy    = "Run: kubectl get svc -n kong kong-proxy -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
     nginx_ingress = "Run: kubectl get svc -n default ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
   }
 }

@@ -3,7 +3,7 @@ variable "aws_region" {
   description = "AWS region"
   type        = string
   default     = "ap-southeast-1"
-  
+
   validation {
     condition     = can(regex("^[a-z]{2}-[a-z]+-[0-9]{1}$", var.aws_region))
     error_message = "AWS region must be in the format: us-east-1, ap-southeast-1, etc."
@@ -15,7 +15,7 @@ variable "vpc_cidr" {
   description = "CIDR block for VPC"
   type        = string
   default     = "172.20.0.0/16"
-  
+
   validation {
     condition     = can(cidrhost(var.vpc_cidr, 0))
     error_message = "VPC CIDR must be a valid IPv4 CIDR block."
@@ -33,7 +33,7 @@ variable "cluster_version" {
   description = "Kubernetes version"
   type        = string
   default     = "1.33"
-  
+
   validation {
     condition     = can(regex("^1\\.(2[89]|3[0-3])$", var.cluster_version))
     error_message = "Cluster version must be between 1.28 and 1.33."

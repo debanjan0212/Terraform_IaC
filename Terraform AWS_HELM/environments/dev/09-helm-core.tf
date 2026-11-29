@@ -743,9 +743,9 @@ resource "helm_release" "kong" {
           database = "kong"
         }
         image = {
-          registry = "docker.io"
+          registry   = "docker.io"
           repository = "library/postgres"
-          tag = "16"
+          tag        = "16"
         }
         primary = {
           persistence = {

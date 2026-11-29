@@ -142,8 +142,8 @@ resource "aws_iam_policy" "cert_manager_policy" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = ["route53:GetChange", "route53:ListHostedZones", "route53:ListHostedZonesByName"]
+        Effect   = "Allow"
+        Action   = ["route53:GetChange", "route53:ListHostedZones", "route53:ListHostedZonesByName"]
         Resource = "*"
       },
       {
@@ -171,9 +171,9 @@ module "karpenter_irsa_role" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
   version = "~> 5.48"
 
-  role_name                        = "${local.cluster_name}-karpenter-controller"
+  role_name                          = "${local.cluster_name}-karpenter-controller"
   attach_karpenter_controller_policy = true
-  cluster_autoscaler_cluster_names = [local.cluster_name]
+  cluster_autoscaler_cluster_names   = [local.cluster_name]
 
   # Node IAM role ARNs for Karpenter
   karpenter_controller_node_iam_role_arns = [
