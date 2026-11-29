@@ -121,7 +121,7 @@ enable_jenkins          = true
 enable_kong             = true
 ```
 
-The `esign-platform` chart, EBS volumes, EFS and the Loki S3 bucket have no toggle. The platform chart creates cert-manager, External Secrets and Karpenter objects, so it needs those three toggles left on.
+The `esign-platform` chart, EBS volumes, EFS and the Loki S3 bucket have no toggle. The platform chart creates cert-manager and External Secrets objects, so it needs those two toggles left on. It creates its Karpenter objects only when `enable_karpenter = true`.
 
 **Benefits:**
 - Easy to test incrementally
@@ -237,7 +237,7 @@ helm list -A
 ```bash
 # Grafana (monitoring dashboards)
 kubectl port-forward -n monitoring svc/kube-prometheus-stack-grafana 3000:80
-# Open: http://localhost:3000 (user admin, password = grafana.adminPassword in 14-helm-monitoring.tf)
+# Open: http://localhost:3000 (user admin; the password is generated, see Secrets, state and API access below)
 
 # Jenkins (CI/CD)
 kubectl port-forward -n platform-tools svc/jenkins 8080:8080
@@ -354,7 +354,7 @@ terraform force-unlock <lock-id>
 ### **Before Going to Production**
 - [ ] Create the S3 state bucket and DynamoDB lock table that `01-backend.tf` already points to
 - [ ] Multi-NAT Gateway (one per AZ)
-- [ ] Replace the plain-text Grafana, Jenkins and Kong PostgreSQL passwords
+- [x] Generate the Grafana, Jenkins and Kong PostgreSQL passwords (Terraform `random_password`)
 - [ ] Enable `prevent_destroy` on storage resources
 - [ ] Configure Prometheus alerts
 - [ ] Set up backup strategy (Velero)
@@ -384,7 +384,7 @@ terraform force-unlock <lock-id>
 
 ### **Why This Approach?**
 1. **Simplicity**: Flat file structure, numbered for clarity
-2. **Scalability**: Can handle 100+ microservices with Karpenter
+2. **Scalability**: Managed node groups today; Karpenter once its queue and node role are added
 3. **Security**: IRSA for everything, no AWS keys in code
 4. **Observability**: Full monitoring/logging stack from day 1
 5. **Cost-Effective**: Feature flags to disable unused components
@@ -400,7 +400,7 @@ terraform force-unlock <lock-id>
 - ✅ Security best practices (IRSA, private subnets)
 - ✅ Complete observability (metrics + logs)
 - ✅ Automated deployments (CI/CD ready)
-- ✅ Cost-optimized (Karpenter; all capacity is on-demand today)
+- ✅ Cost: one NAT gateway; all capacity is on-demand (Karpenter is off by default)
 - ✅ Disaster recovery ready (persistent storage)
 
 ---
