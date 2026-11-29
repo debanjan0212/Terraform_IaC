@@ -11,19 +11,19 @@ module "vpc" {
   public_subnets  = local.public_subnets
 
   # NAT Gateway configuration (single NAT for cost optimization in dev)
-  enable_nat_gateway     = true
-  single_nat_gateway     = true
-  enable_vpn_gateway     = false
+  enable_nat_gateway = true
+  single_nat_gateway = true
+  enable_vpn_gateway = false
 
   # DNS configuration
   enable_dns_hostnames = true
   enable_dns_support   = true
 
   # VPC Flow Logs
-  enable_flow_log                      = true
-  create_flow_log_cloudwatch_iam_role  = true
-  create_flow_log_cloudwatch_log_group = true
-  flow_log_destination_type            = "cloud-watch-logs"
+  enable_flow_log                                 = true
+  create_flow_log_cloudwatch_iam_role             = true
+  create_flow_log_cloudwatch_log_group            = true
+  flow_log_destination_type                       = "cloud-watch-logs"
   flow_log_cloudwatch_log_group_retention_in_days = 7
 
   # VPC Endpoints can be added later if needed

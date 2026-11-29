@@ -2,6 +2,13 @@
 # Jenkins and ArgoCD for CI/CD pipelines
 
 # 1. Jenkins (CI/CD Server)
+resource "random_password" "jenkins_admin" {
+  count = var.enable_jenkins ? 1 : 0
+
+  length  = 24
+  special = false # Helm --set parsing splits on commas and treats backslashes as escapes
+}
+
 resource "helm_release" "jenkins" {
   count = var.enable_jenkins ? 1 : 0
 
@@ -20,16 +27,13 @@ resource "helm_release" "jenkins" {
   values = [
     yamlencode({
       controller = {
-        admin = {
-          password = "changeme"  # Change this!
-        }
-        
+
         serviceType = "LoadBalancer"
         serviceAnnotations = {
           "service.beta.kubernetes.io/aws-load-balancer-type"   = "nlb"
           "service.beta.kubernetes.io/aws-load-balancer-scheme" = "internal"
         }
-        
+
         resources = {
           requests = {
             cpu    = "500m"
@@ -40,7 +44,7 @@ resource "helm_release" "jenkins" {
             memory = "4Gi"
           }
         }
-        
+
         installPlugins = [
           "kubernetes:latest",
           "workflow-aggregator:latest",
@@ -48,11 +52,11 @@ resource "helm_release" "jenkins" {
           "configuration-as-code:latest",
           "blueocean:latest"
         ]
-        
+
         nodeSelector = {
           nodegroup = "platform"
         }
-        
+
         tolerations = [{
           key      = "platform"
           value    = "true"
@@ -60,15 +64,15 @@ resource "helm_release" "jenkins" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       persistence = {
         enabled      = true
         storageClass = "gp3"
         accessMode   = "ReadWriteOnce"
         size         = "20Gi"
-# volumeName   = "jenkins"  # Removed - StatefulSets use dynamic naming
+        # volumeName   = "jenkins"  # Removed - StatefulSets use dynamic naming
       }
-      
+
       agent = {
         resources = {
           requests = {
@@ -83,6 +87,12 @@ resource "helm_release" "jenkins" {
       }
     })
   ]
+
+  set_sensitive {
+    name  = "controller.admin.password"
+    value = random_password.jenkins_admin[0].result
+    type  = "string"
+  }
 
   depends_on = [
     helm_release.esign_platform
@@ -110,7 +120,7 @@ resource "helm_release" "argocd" {
       global = {
         domain = "argocd.${local.cluster_name}.local"
       }
-      
+
       server = {
         service = {
           type = "LoadBalancer"
@@ -119,7 +129,7 @@ resource "helm_release" "argocd" {
             "service.beta.kubernetes.io/aws-load-balancer-scheme" = "internal"
           }
         }
-        
+
         resources = {
           requests = {
             cpu    = "100m"
@@ -130,11 +140,11 @@ resource "helm_release" "argocd" {
             memory = "512Mi"
           }
         }
-        
+
         nodeSelector = {
           nodegroup = "platform"
         }
-        
+
         tolerations = [{
           key      = "platform"
           value    = "true"
@@ -142,7 +152,7 @@ resource "helm_release" "argocd" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       controller = {
         resources = {
           requests = {
@@ -154,11 +164,11 @@ resource "helm_release" "argocd" {
             memory = "1Gi"
           }
         }
-        
+
         nodeSelector = {
           nodegroup = "platform"
         }
-        
+
         tolerations = [{
           key      = "platform"
           value    = "true"
@@ -166,7 +176,7 @@ resource "helm_release" "argocd" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       repoServer = {
         resources = {
           requests = {
@@ -178,11 +188,11 @@ resource "helm_release" "argocd" {
             memory = "512Mi"
           }
         }
-        
+
         nodeSelector = {
           nodegroup = "platform"
         }
-        
+
         tolerations = [{
           key      = "platform"
           value    = "true"
@@ -190,7 +200,7 @@ resource "helm_release" "argocd" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       applicationSet = {
         resources = {
           requests = {
@@ -202,11 +212,11 @@ resource "helm_release" "argocd" {
             memory = "256Mi"
           }
         }
-        
+
         nodeSelector = {
           nodegroup = "platform"
         }
-        
+
         tolerations = [{
           key      = "platform"
           value    = "true"
@@ -214,7 +224,7 @@ resource "helm_release" "argocd" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       redis = {
         resources = {
           requests = {
@@ -226,24 +236,24 @@ resource "helm_release" "argocd" {
             memory = "256Mi"
           }
         }
-        
+
         nodeSelector = {
           nodegroup = "platform"
         }
-        
+
         tolerations = [{
           key      = "platform"
           value    = "true"
           operator = "Equal"
           effect   = "NoSchedule"
         }]
-        
+
         # Redis secret init job tolerations
         securityContext = {
           runAsNonRoot = true
         }
       }
-      
+
       # Redis secret init job
       redisSecretInit = {
         nodeSelector = {
@@ -256,7 +266,7 @@ resource "helm_release" "argocd" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       # Dex server tolerations
       dex = {
         nodeSelector = {
@@ -269,7 +279,7 @@ resource "helm_release" "argocd" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       # Notifications controller tolerations
       notifications = {
         nodeSelector = {
@@ -282,10 +292,10 @@ resource "helm_release" "argocd" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       configs = {
         params = {
-          "server.insecure" = true  # For internal use
+          "server.insecure" = true # For internal use
         }
       }
     })
@@ -314,7 +324,7 @@ resource "helm_release" "argocd_apps" {
 
   values = [
     yamlencode({
-      applications = {}  # Configure your applications here
+      applications = {} # Configure your applications here
     })
   ]
 

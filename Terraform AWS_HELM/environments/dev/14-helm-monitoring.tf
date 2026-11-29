@@ -2,6 +2,13 @@
 # Prometheus, Grafana, Alertmanager, Loki, and Promtail
 
 # 1. Kube-Prometheus-Stack (Prometheus + Grafana + Alertmanager)
+resource "random_password" "grafana_admin" {
+  count = var.enable_monitoring_stack ? 1 : 0
+
+  length  = 24
+  special = false # Helm --set parsing splits on commas and treats backslashes as escapes
+}
+
 resource "helm_release" "kube_prometheus_stack" {
   count = var.enable_monitoring_stack ? 1 : 0
 
@@ -11,11 +18,11 @@ resource "helm_release" "kube_prometheus_stack" {
   version    = "65.0.0"
   namespace  = "monitoring"
 
-  create_namespace = false  # Created by esign-platform chart
+  create_namespace = false # Created by esign-platform chart
   atomic           = true
   cleanup_on_fail  = true
   wait             = true
-  timeout          = 900  # 15 minutes (large chart)
+  timeout          = 900 # 15 minutes (large chart)
 
   values = [
     yamlencode({
@@ -27,13 +34,13 @@ resource "helm_release" "kube_prometheus_stack" {
             volumeClaimTemplate = {
               spec = {
                 storageClassName = "gp3"
-                accessModes = ["ReadWriteOnce"]
+                accessModes      = ["ReadWriteOnce"]
                 resources = {
                   requests = {
                     storage = "50Gi"
                   }
                 }
-# volumeName = "prometheus"  # Removed - StatefulSets use dynamic naming
+                # volumeName = "prometheus"  # Removed - StatefulSets use dynamic naming
               }
             }
           }
@@ -58,7 +65,7 @@ resource "helm_release" "kube_prometheus_stack" {
           }]
         }
       }
-      
+
       # Prometheus Operator tolerations (main + admission webhook)
       prometheusOperator = {
         nodeSelector = {
@@ -84,7 +91,7 @@ resource "helm_release" "kube_prometheus_stack" {
           }
         }
       }
-      
+
       # Kube-state-metrics tolerations
       kube-state-metrics = {
         nodeSelector = {
@@ -97,17 +104,16 @@ resource "helm_release" "kube_prometheus_stack" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       # Grafana Configuration
       grafana = {
         enabled = true
-        adminPassword = "changeme"  # Change this!
         persistence = {
           enabled          = true
           storageClassName = "gp3"
           accessModes      = ["ReadWriteOnce"]
           size             = "10Gi"
-# volumeName       = "grafana"  # Removed - let it bind dynamically
+          # volumeName       = "grafana"  # Removed - let it bind dynamically
         }
         resources = {
           requests = {
@@ -122,7 +128,7 @@ resource "helm_release" "kube_prometheus_stack" {
         service = {
           type = "LoadBalancer"
           annotations = {
-            "service.beta.kubernetes.io/aws-load-balancer-type" = "nlb"
+            "service.beta.kubernetes.io/aws-load-balancer-type"   = "nlb"
             "service.beta.kubernetes.io/aws-load-balancer-scheme" = "internal"
           }
         }
@@ -136,7 +142,7 @@ resource "helm_release" "kube_prometheus_stack" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       # Alertmanager Configuration
       alertmanager = {
         alertmanagerSpec = {
@@ -144,13 +150,13 @@ resource "helm_release" "kube_prometheus_stack" {
             volumeClaimTemplate = {
               spec = {
                 storageClassName = "gp3"
-                accessModes = ["ReadWriteOnce"]
+                accessModes      = ["ReadWriteOnce"]
                 resources = {
                   requests = {
                     storage = "10Gi"
                   }
                 }
-# volumeName = "alertmanager"  # Removed - StatefulSets use dynamic naming
+                # volumeName = "alertmanager"  # Removed - StatefulSets use dynamic naming
               }
             }
           }
@@ -169,7 +175,7 @@ resource "helm_release" "kube_prometheus_stack" {
           }
           tolerations = [{
             key      = "platform"
-          value    = "true"
+            value    = "true"
             operator = "Equal"
             effect   = "NoSchedule"
           }]
@@ -177,6 +183,12 @@ resource "helm_release" "kube_prometheus_stack" {
       }
     })
   ]
+
+  set_sensitive {
+    name  = "grafana.adminPassword"
+    value = random_password.grafana_admin[0].result
+    type  = "string"
+  }
 
   depends_on = [
     helm_release.esign_platform
@@ -202,7 +214,7 @@ resource "helm_release" "loki" {
   values = [
     yamlencode({
       deploymentMode = "SingleBinary"
-      
+
       # Disable all components except singleBinary
       read = {
         replicas = 0
@@ -222,7 +234,7 @@ resource "helm_release" "loki" {
       gateway = {
         enabled = false
       }
-      
+
       loki = {
         auth_enabled = false
         commonConfig = {
@@ -251,14 +263,14 @@ resource "helm_release" "loki" {
           }]
         }
       }
-      
+
       singleBinary = {
         replicas = 1
         persistence = {
-          enabled       = true
-          storageClass  = "gp3"  # Changed from storageClassName
-          size          = "30Gi"
-          accessModes   = ["ReadWriteOnce"]
+          enabled      = true
+          storageClass = "gp3" # Changed from storageClassName
+          size         = "30Gi"
+          accessModes  = ["ReadWriteOnce"]
         }
         resources = {
           requests = {
@@ -280,7 +292,7 @@ resource "helm_release" "loki" {
           effect   = "NoSchedule"
         }]
       }
-      
+
       # Service Account with IRSA
       serviceAccount = {
         create = true
@@ -321,7 +333,7 @@ resource "helm_release" "promtail" {
           url = "http://loki:3100/loki/api/v1/push"
         }]
       }
-      
+
       resources = {
         requests = {
           cpu    = "100m"
@@ -332,7 +344,7 @@ resource "helm_release" "promtail" {
           memory = "256Mi"
         }
       }
-      
+
       # DaemonSet runs on all nodes - tolerate all taints
       tolerations = [
         {

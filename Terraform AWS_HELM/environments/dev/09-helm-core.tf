@@ -12,8 +12,8 @@ resource "helm_release" "esign_platform" {
   wait             = true
   timeout          = 600
 
-  values = [
-    yamlencode({
+  values = concat(
+    [yamlencode({
       # Storage Classes
       storageclasses = {
         gp3 = {
@@ -185,8 +185,9 @@ resource "helm_release" "esign_platform" {
           }
         }
       }
-
-      # Karpenter Configuration
+    })],
+    # Karpenter objects need the Karpenter CRDs, so render them only when Karpenter is installed
+    var.enable_karpenter ? [yamlencode({
       karpenter = {
         ec2nodeclasses = {
           default = {
@@ -264,8 +265,8 @@ resource "helm_release" "esign_platform" {
           }
         }
       }
-    })
-  ]
+    })] : []
+  )
 
   depends_on = [
     module.eks.eks_managed_node_groups,
@@ -678,6 +679,13 @@ resource "helm_release" "ingress_nginx" {
 }
 
 # 9. Kong API Gateway (External)
+resource "random_password" "kong_postgresql" {
+  count = var.enable_kong ? 1 : 0
+
+  length  = 24
+  special = false # Helm --set parsing splits on commas and treats backslashes as escapes
+}
+
 resource "helm_release" "kong" {
   count = var.enable_kong ? 1 : 0
 
@@ -732,13 +740,12 @@ resource "helm_release" "kong" {
       postgresql = {
         enabled = true
         auth = {
-          password = "kong"
           database = "kong"
         }
         image = {
-          registry = "docker.io"
+          registry   = "docker.io"
           repository = "library/postgres"
-          tag = "9.5"
+          tag        = "16"
         }
         primary = {
           persistence = {
@@ -758,6 +765,12 @@ resource "helm_release" "kong" {
       }
     })
   ]
+
+  set_sensitive {
+    name  = "postgresql.auth.password"
+    value = random_password.kong_postgresql[0].result
+    type  = "string"
+  }
 
   depends_on = [
     kubernetes_namespace.kong,

@@ -12,8 +12,9 @@ module "eks" {
   control_plane_subnet_ids = module.vpc.private_subnets
 
   # Cluster endpoint access
-  cluster_endpoint_private_access = true
-  cluster_endpoint_public_access  = true
+  cluster_endpoint_private_access      = true
+  cluster_endpoint_public_access       = length(var.cluster_endpoint_public_access_cidrs) > 0
+  cluster_endpoint_public_access_cidrs = var.cluster_endpoint_public_access_cidrs
 
   # Enable IRSA
   enable_irsa = true
@@ -25,7 +26,7 @@ module "eks" {
   cluster_addons = {
     # Core addons that need to be created BEFORE compute
     vpc-cni = {
-      most_recent = false
+      most_recent   = false
       addon_version = "v1.18.5-eksbuild.1"
       configuration_values = jsonencode({
         env = {
@@ -35,20 +36,20 @@ module "eks" {
         }
       })
     }
-    
+
     kube-proxy = {
       most_recent = true
       # addon_version = "v1.33.0-eksbuild.3"  # Use most recent instead
     }
-    
+
     eks-pod-identity-agent = {
-      most_recent = false
+      most_recent   = false
       addon_version = "v1.3.4-eksbuild.1"
     }
-    
+
     # CoreDNS - Critical for node startup and pod networking
     coredns = {
-      most_recent = false
+      most_recent   = false
       addon_version = "v1.11.3-eksbuild.1"
       configuration_values = jsonencode({
         replicaCount = 2
@@ -63,17 +64,17 @@ module "eks" {
         }
         # Add tolerations to schedule on platform nodes
         tolerations = [{
-          key = "platform"
+          key      = "platform"
           operator = "Equal"
-          value = "true"
-          effect = "NoSchedule"
+          value    = "true"
+          effect   = "NoSchedule"
         }]
         nodeSelector = {
           nodegroup = "platform"
         }
       })
     }
-    
+
     # EBS CSI Driver - Managed by Helm chart instead of EKS addon
     # aws-ebs-csi-driver = {
     #   most_recent = false
@@ -94,22 +95,6 @@ module "eks" {
     #   })
     # }
   }
-
-  # Admin access entry - Remove if already exists
-  # access_entries = {
-  #   admin = {
-  #     principal_arn = var.cluster_admin_arns[0]
-  #     type          = "STANDARD"
-  #     policy_associations = {
-  #       admin = {
-  #         policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
-  #         access_scope = {
-  #           type = "cluster"
-  #         }
-  #       }
-  #     }
-  #   }
-  # }
 
   # Platform node group for system services (Jenkins, ArgoCD, etc.)
   eks_managed_node_groups = {
