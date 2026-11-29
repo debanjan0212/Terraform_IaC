@@ -131,30 +131,60 @@ resource "helm_release" "cert_manager" {
   version    = "v1.16.2"
   namespace  = "kube-system"
 
-  set {
-    name  = "crds.enabled"
-    value = "true"
-  }
-
-  set {
-    name  = "serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn"
-    value = module.cert_manager_irsa_role[0].iam_role_arn
-  }
-
-  set {
-    name  = "nodeSelector.nodegroup"
-    value = "platform"
-  }
-
-  set {
-    name = "tolerations"
-    value = yamlencode([{
-      key      = "platform"
-      operator = "Equal"
-      value    = "true"
-      effect   = "NoSchedule"
-    }])
-  }
+  values = [
+    yamlencode({
+      crds = {
+        enabled = true
+      }
+      serviceAccount = {
+        annotations = {
+          "eks.amazonaws.com/role-arn" = module.cert_manager_irsa_role[0].iam_role_arn
+        }
+      }
+      nodeSelector = {
+        nodegroup = "platform"
+      }
+      tolerations = [{
+        key      = "platform"
+        operator = "Equal"
+        value    = "true"
+        effect   = "NoSchedule"
+      }]
+      webhook = {
+        nodeSelector = {
+          nodegroup = "platform"
+        }
+        tolerations = [{
+          key      = "platform"
+          operator = "Equal"
+          value    = "true"
+          effect   = "NoSchedule"
+        }]
+      }
+      cainjector = {
+        nodeSelector = {
+          nodegroup = "platform"
+        }
+        tolerations = [{
+          key      = "platform"
+          operator = "Equal"
+          value    = "true"
+          effect   = "NoSchedule"
+        }]
+      }
+      startupapicheck = {
+        nodeSelector = {
+          nodegroup = "platform"
+        }
+        tolerations = [{
+          key      = "platform"
+          operator = "Equal"
+          value    = "true"
+          effect   = "NoSchedule"
+        }]
+      }
+    })
+  ]
 
   depends_on = [module.eks.eks_managed_node_groups]
 }
@@ -169,25 +199,46 @@ resource "helm_release" "external_secrets" {
   version    = "0.11.0"
   namespace  = "kube-system"
 
-  set {
-    name  = "serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn"
-    value = module.external_secrets_irsa_role[0].iam_role_arn
-  }
-
-  set {
-    name  = "nodeSelector.nodegroup"
-    value = "platform"
-  }
-
-  set {
-    name = "tolerations"
-    value = yamlencode([{
-      key      = "platform"
-      operator = "Equal"
-      value    = "true"
-      effect   = "NoSchedule"
-    }])
-  }
+  values = [
+    yamlencode({
+      serviceAccount = {
+        annotations = {
+          "eks.amazonaws.com/role-arn" = module.external_secrets_irsa_role[0].iam_role_arn
+        }
+      }
+      nodeSelector = {
+        nodegroup = "platform"
+      }
+      tolerations = [{
+        key      = "platform"
+        operator = "Equal"
+        value    = "true"
+        effect   = "NoSchedule"
+      }]
+      webhook = {
+        nodeSelector = {
+          nodegroup = "platform"
+        }
+        tolerations = [{
+          key      = "platform"
+          operator = "Equal"
+          value    = "true"
+          effect   = "NoSchedule"
+        }]
+      }
+      certController = {
+        nodeSelector = {
+          nodegroup = "platform"
+        }
+        tolerations = [{
+          key      = "platform"
+          operator = "Equal"
+          value    = "true"
+          effect   = "NoSchedule"
+        }]
+      }
+    })
+  ]
 
   depends_on = [module.eks.eks_managed_node_groups]
 }
@@ -235,55 +286,38 @@ resource "helm_release" "karpenter" {
   version    = "1.7.1"
   namespace  = "kube-system"
 
-  set {
-    name  = "settings.clusterName"
-    value = local.cluster_name
-  }
-
-  set {
-    name  = "settings.interruptionQueue"
-    value = "${local.cluster_name}-karpenter"
-  }
-
-  set {
-    name  = "serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn"
-    value = module.karpenter_irsa_role[0].iam_role_arn
-  }
-
-  set {
-    name  = "nodeSelector.nodegroup"
-    value = "platform"
-  }
-
-  set {
-    name = "tolerations"
-    value = yamlencode([{
-      key      = "platform"
-      operator = "Equal"
-      value    = "true"
-      effect   = "NoSchedule"
-    }])
-  }
-
-  set {
-    name  = "resources.requests.cpu"
-    value = "1"
-  }
-
-  set {
-    name  = "resources.requests.memory"
-    value = "1Gi"
-  }
-
-  set {
-    name  = "resources.limits.cpu"
-    value = "1"
-  }
-
-  set {
-    name  = "resources.limits.memory"
-    value = "1Gi"
-  }
+  values = [
+    yamlencode({
+      settings = {
+        clusterName       = local.cluster_name
+        interruptionQueue = "${local.cluster_name}-karpenter"
+      }
+      serviceAccount = {
+        annotations = {
+          "eks.amazonaws.com/role-arn" = module.karpenter_irsa_role[0].iam_role_arn
+        }
+      }
+      nodeSelector = {
+        nodegroup = "platform"
+      }
+      tolerations = [{
+        key      = "platform"
+        operator = "Equal"
+        value    = "true"
+        effect   = "NoSchedule"
+      }]
+      resources = {
+        requests = {
+          cpu    = "1"
+          memory = "1Gi"
+        }
+        limits = {
+          cpu    = "1"
+          memory = "1Gi"
+        }
+      }
+    })
+  ]
 
   depends_on = [module.eks.eks_managed_node_groups]
 }
@@ -298,30 +332,43 @@ resource "helm_release" "ingress_nginx" {
   version    = "4.11.3"
   namespace  = "default"
 
-  set {
-    name  = "controller.service.type"
-    value = "LoadBalancer"
-  }
-
-  set {
-    name  = "controller.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-type"
-    value = "nlb"
-  }
-
-  set {
-    name  = "controller.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-scheme"
-    value = "internal"
-  }
-
-  set {
-    name  = "controller.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-nlb-target-type"
-    value = "ip"
-  }
-
-  set {
-    name  = "controller.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-name"
-    value = "nginx-internal-lb"
-  }
+  values = [
+    yamlencode({
+      controller = {
+        nodeSelector = {
+          nodegroup = "platform"
+        }
+        tolerations = [{
+          key      = "platform"
+          operator = "Equal"
+          value    = "true"
+          effect   = "NoSchedule"
+        }]
+        service = {
+          type = "LoadBalancer"
+          annotations = {
+            "service.beta.kubernetes.io/aws-load-balancer-type"            = "nlb"
+            "service.beta.kubernetes.io/aws-load-balancer-scheme"          = "internal"
+            "service.beta.kubernetes.io/aws-load-balancer-nlb-target-type" = "ip"
+            "service.beta.kubernetes.io/aws-load-balancer-name"            = "nginx-internal-lb"
+          }
+        }
+        admissionWebhooks = {
+          patch = {
+            nodeSelector = {
+              nodegroup = "platform"
+            }
+            tolerations = [{
+              key      = "platform"
+              operator = "Equal"
+              value    = "true"
+              effect   = "NoSchedule"
+            }]
+          }
+        }
+      }
+    })
+  ]
 
   depends_on = [helm_release.aws_load_balancer_controller]
 }
@@ -343,55 +390,65 @@ resource "helm_release" "kong" {
   version    = "2.41.1"
   namespace  = "kong"
 
-  set {
-    name  = "fullnameOverride"
-    value = "kong"
-  }
-
-  set {
-    name  = "ingressController.enabled"
-    value = "true"
-  }
-
-  set {
-    name  = "proxy.type"
-    value = "LoadBalancer"
-  }
-
-  set {
-    name  = "proxy.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-type"
-    value = "nlb"
-  }
-
-  set {
-    name  = "proxy.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-scheme"
-    value = "internet-facing"
-  }
-
-  set {
-    name  = "proxy.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-nlb-target-type"
-    value = "ip"
-  }
-
-  set {
-    name  = "proxy.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-name"
-    value = "kong-proxy-lb"
-  }
-
-  set {
-    name  = "postgresql.enabled"
-    value = "true"
-  }
+  values = [
+    yamlencode({
+      fullnameOverride = "kong"
+      nodeSelector = {
+        nodegroup = "platform"
+      }
+      tolerations = [{
+        key      = "platform"
+        operator = "Equal"
+        value    = "true"
+        effect   = "NoSchedule"
+      }]
+      ingressController = {
+        enabled = true
+        nodeSelector = {
+          nodegroup = "platform"
+        }
+        tolerations = [{
+          key      = "platform"
+          operator = "Equal"
+          value    = "true"
+          effect   = "NoSchedule"
+        }]
+      }
+      proxy = {
+        type = "LoadBalancer"
+        service = {
+          annotations = {
+            "service.beta.kubernetes.io/aws-load-balancer-type"            = "nlb"
+            "service.beta.kubernetes.io/aws-load-balancer-scheme"          = "internet-facing"
+            "service.beta.kubernetes.io/aws-load-balancer-nlb-target-type" = "ip"
+            "service.beta.kubernetes.io/aws-load-balancer-name"            = "kong-proxy-lb"
+          }
+        }
+      }
+      postgresql = {
+        enabled = true
+        auth = {
+          database = "kong"
+        }
+        primary = {
+          nodeSelector = {
+            nodegroup = "platform"
+          }
+          tolerations = [{
+            key      = "platform"
+            operator = "Equal"
+            value    = "true"
+            effect   = "NoSchedule"
+          }]
+        }
+      }
+    })
+  ]
 
   set_sensitive {
     name  = "postgresql.auth.password"
     value = random_password.kong_postgresql[0].result
     type  = "string"
-  }
-
-  set {
-    name  = "postgresql.auth.database"
-    value = "kong"
   }
 
   depends_on = [
