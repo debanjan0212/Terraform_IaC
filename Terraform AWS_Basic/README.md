@@ -5,46 +5,46 @@ Complete Terraform project for ESign platform on AWS EKS 1.33 with comprehensive
 ## 🏗️ Project Structure
 
 ```
-esign-terraform/
+Terraform AWS_Basic/
 ├── environments/
 │   └── dev/
-│       ├── backend.tf              # S3 backend configuration
-│       ├── providers.tf            # AWS, Kubernetes, Helm providers
-│       ├── variables.tf            # Variable definitions
-│       ├── locals.tf               # Local variables and calculations
-│       ├── terraform.tfvars        # Environment-specific values
-│       ├── vpc.tf                  # VPC module configuration
-│       ├── eks.tf                  # EKS cluster and node groups
-│       ├── eks-addons.tf           # EKS add-ons with proper ordering
-│       ├── iam-irsa.tf             # IAM roles for service accounts
-│       ├── namespaces.tf           # Kubernetes namespaces
-│       ├── helm-core.tf            # Core infrastructure Helm charts
-│       └── outputs.tf              # Resource outputs
+│       ├── 00-versions.tf          # Terraform and provider versions
+│       ├── 01-backend.tf           # S3 backend configuration (DynamoDB lock)
+│       ├── 02-providers.tf         # AWS, Kubernetes, Helm providers
+│       ├── 03-variables.tf         # Variable definitions
+│       ├── 04-locals.tf            # Local variables and calculations
+│       ├── 05-vpc.tf               # VPC module configuration
+│       ├── 06-eks.tf               # EKS cluster, EKS add-ons, node groups
+│       ├── 07-iam-irsa.tf          # IAM roles for service accounts
+│       ├── 08-namespaces.tf        # Kubernetes namespaces
+│       ├── 09-helm-core.tf         # Core infrastructure Helm charts
+│       └── 10-outputs.tf           # Resource outputs
 └── README.md
 ```
 
+`terraform.tfvars` is not in the repo (`.gitignore` ignores `*.tfvars`). Create it yourself if you want to override defaults.
+
 ## 🎯 Key Features
 
-### ✅ **EKS 1.33 with Proper Add-on Ordering**
-- **BEFORE compute**: vpc-cni, kube-proxy, pod-identity-agent
-- **AFTER compute**: coredns, ebs-csi-driver
-- Explicit versions (no most_recent = true)
-- Proper dependency management
+### ✅ **EKS 1.33 with EKS-managed Add-ons**
+- Add-ons are set in `cluster_addons` in `06-eks.tf`: vpc-cni, kube-proxy, eks-pod-identity-agent, coredns
+- kube-proxy uses `most_recent = true`; the others have explicit versions
+- The EBS CSI driver is installed by Helm, not as an EKS add-on
 
 ### ✅ **VPC Configuration**
 - **CIDR**: 172.20.0.0/16
 - **Private Subnets**: 172.20.0.0/20, 172.20.16.0/20, 172.20.32.0/20
 - **Public Subnets**: 172.20.101.0/24, 172.20.102.0/24, 172.20.103.0/24
 - **Single NAT Gateway** (cost optimization for dev)
-- **VPC Endpoints**: S3, ECR API/DKR, DynamoDB
+- **VPC Endpoints**: None (not configured in `05-vpc.tf`)
 - **VPC Flow Logs**: CloudWatch Logs with 7-day retention
 
 ### ✅ **EKS Cluster Configuration**
 - **Name**: esign-terraform-dev
 - **Version**: 1.33
-- **Admin Access**: arn:aws:iam::751115992403:user/debanjan
+- **Admin Access**: The IAM identity that runs `terraform apply` (`enable_cluster_creator_admin_permissions = true`). The `cluster_admin_arns` access entry is commented out.
 - **IRSA**: Enabled for all AWS service access
-- **Initial Node Group**: t3.xlarge for Karpenter controller
+- **Node Groups**: `platform` (1 × t3.medium) and `application` (2 × t3.medium)
 
 ### ✅ **IAM IRSA Roles**
 - **EBS CSI Driver**: Storage provisioning
@@ -105,26 +105,29 @@ aws eks update-kubeconfig --name esign-terraform-dev --region ap-southeast-1
 ### VPC Network Layout
 ```
 172.20.0.0/16 (VPC)
-├── 172.20.0.0/20   (Private - ap-south-1a)
-├── 172.20.16.0/20  (Private - ap-south-1b)
-├── 172.20.32.0/20  (Private - ap-south-1c)
-├── 172.20.101.0/24 (Public - ap-south-1a)
-├── 172.20.102.0/24 (Public - ap-south-1b)
-└── 172.20.103.0/24 (Public - ap-south-1c)
+├── 172.20.0.0/20   (Private - ap-southeast-1a)
+├── 172.20.16.0/20  (Private - ap-southeast-1b)
+├── 172.20.32.0/20  (Private - ap-southeast-1c)
+├── 172.20.101.0/24 (Public - ap-southeast-1a)
+├── 172.20.102.0/24 (Public - ap-southeast-1b)
+└── 172.20.103.0/24 (Public - ap-southeast-1c)
 ```
 
 ### EKS Add-ons Versions
-- **VPC CNI**: v1.19.0-eksbuild.1
-- **Kube Proxy**: v1.33.0-eksbuild.3
+- **VPC CNI**: v1.18.5-eksbuild.1
+- **Kube Proxy**: most recent (`most_recent = true`)
 - **Pod Identity Agent**: v1.3.4-eksbuild.1
-- **CoreDNS**: v1.12.0-eksbuild.1
-- **EBS CSI Driver**: v1.37.0-eksbuild.1
+- **CoreDNS**: v1.11.3-eksbuild.1
+- **EBS CSI Driver**: Helm chart 2.37.0 (the EKS add-on block is commented out)
 
 ### Node Group Configuration
-- **Instance Type**: t3.xlarge
-- **Disk Size**: 100 GB (gp3, 3000 IOPS, 125 throughput)
-- **Labels**: karpenter.sh/controller = "true"
-- **Taints**: None (Karpenter needs to schedule here)
+| | platform | application |
+|---|---|---|
+| Instance type | t3.medium, on-demand | t3.medium, on-demand |
+| Size (min / desired / max) | 1 / 1 / 2 | 2 / 2 / 4 |
+| Disk | 50 GB gp3, 1000 IOPS, 125 throughput, encrypted | Same |
+| Labels | `nodegroup=platform` | `nodegroup=application` |
+| Taints | `platform=true:NoSchedule` | `application=true:NoSchedule` |
 
 ## 🔐 Security Features
 
@@ -136,7 +139,6 @@ aws eks update-kubeconfig --name esign-terraform-dev --region ap-southeast-1
 ### Network Security
 - **Private Subnets**: Application workloads in private subnets
 - **Public Subnets**: Load balancers and NAT gateways only
-- **VPC Endpoints**: Private access to AWS services
 - **Security Groups**: Managed by EKS module
 
 ### Encryption
@@ -160,14 +162,14 @@ aws eks update-kubeconfig --name esign-terraform-dev --region ap-southeast-1
 
 ### Adding New Environments
 1. Copy the `dev` directory to new environment name
-2. Update `terraform.tfvars` with environment-specific values
-3. Update VPC CIDR blocks in `locals.tf`
-4. Update backend configuration in `backend.tf`
+2. Create `terraform.tfvars` with environment-specific values (set `vpc_cidr`; subnets are computed in `04-locals.tf`)
+3. Update `environment` and `cluster_name` in `04-locals.tf`
+4. Update backend configuration in `01-backend.tf`
 
 ### Adding New Services
-1. Add service configuration to `helm-core.tf`
-2. Create corresponding IRSA role in `iam-irsa.tf`
-3. Update variables in `variables.tf` if needed
+1. Add service configuration to `09-helm-core.tf`
+2. Create corresponding IRSA role in `07-iam-irsa.tf`
+3. Update variables in `03-variables.tf` if needed
 
 ### Modifying Infrastructure
 1. Update the appropriate Terraform files
@@ -179,8 +181,8 @@ aws eks update-kubeconfig --name esign-terraform-dev --region ap-southeast-1
 ### Common Issues
 1. **Add-on Creation Order**: Ensure add-ons are created in correct order
 2. **IRSA Role Dependencies**: Wait for EKS cluster to be ready before creating IRSA roles
-3. **Node Group Dependencies**: Helm charts depend on initial node group
-4. **VPC Endpoint Issues**: Verify subnet configurations
+3. **Node Group Dependencies**: Helm charts depend on the EKS managed node groups
+4. **Karpenter IRSA**: `07-iam-irsa.tf` refers to a node group named `initial`, which does not exist. Set `enable_karpenter = false` or point it at `platform`/`application`
 
 ### Useful Commands
 ```bash
@@ -188,13 +190,13 @@ aws eks update-kubeconfig --name esign-terraform-dev --region ap-southeast-1
 terraform state list
 
 # Check EKS cluster status
-aws eks describe-cluster --name esign-terraform-dev --region ap-south-1
+aws eks describe-cluster --name esign-terraform-dev --region ap-southeast-1
 
 # Check node groups
-aws eks list-nodegroups --cluster-name esign-terraform-dev --region ap-south-1
+aws eks list-nodegroups --cluster-name esign-terraform-dev --region ap-southeast-1
 
 # Check add-ons
-aws eks list-addons --cluster-name esign-terraform-dev --region ap-south-1
+aws eks list-addons --cluster-name esign-terraform-dev --region ap-southeast-1
 
 # Check Helm releases
 helm list --all-namespaces
@@ -203,9 +205,9 @@ helm list --all-namespaces
 ## 📝 Important Notes
 
 1. **Add-on Ordering**: Critical for proper cluster functionality
-2. **Node Scheduling**: All platform services scheduled on initial node group
+2. **Node Scheduling**: All platform services scheduled on the `platform` node group
 3. **Cost Optimization**: Single NAT gateway for dev environment
-4. **Security**: All AWS access uses IRSA, no hardcoded credentials
+4. **Security**: All AWS access uses IRSA, no AWS keys in code. The Kong PostgreSQL password is a plain value in `09-helm-core.tf`; change it
 5. **Scalability**: Karpenter enables automatic node provisioning
 
 ## 🤝 Contributing
