@@ -133,7 +133,7 @@ resource "helm_release" "cert_manager" {
 
   set {
     name  = "crds.enabled"
-    value = "platform"
+    value = "true"
   }
 
   set {
@@ -299,27 +299,27 @@ resource "helm_release" "ingress_nginx" {
   namespace  = "default"
 
   set {
-    name  = "service.type"
+    name  = "controller.service.type"
     value = "LoadBalancer"
   }
 
   set {
-    name  = "service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-type"
+    name  = "controller.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-type"
     value = "nlb"
   }
 
   set {
-    name  = "service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-scheme"
+    name  = "controller.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-scheme"
     value = "internal"
   }
 
   set {
-    name  = "service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-nlb-target-type"
+    name  = "controller.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-nlb-target-type"
     value = "ip"
   }
 
   set {
-    name  = "service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-name"
+    name  = "controller.service.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-name"
     value = "nginx-internal-lb"
   }
 
@@ -327,6 +327,13 @@ resource "helm_release" "ingress_nginx" {
 }
 
 # 9. Kong API Gateway (External)
+resource "random_password" "kong_postgresql" {
+  count = var.enable_kong ? 1 : 0
+
+  length  = 24
+  special = false # Helm --set parsing splits on commas and treats backslashes as escapes
+}
+
 resource "helm_release" "kong" {
   count = var.enable_kong ? 1 : 0
 
@@ -343,7 +350,7 @@ resource "helm_release" "kong" {
 
   set {
     name  = "ingressController.enabled"
-    value = "platform"
+    value = "true"
   }
 
   set {
@@ -373,12 +380,13 @@ resource "helm_release" "kong" {
 
   set {
     name  = "postgresql.enabled"
-    value = "platform"
+    value = "true"
   }
 
-  set {
+  set_sensitive {
     name  = "postgresql.auth.password"
-    value = "kong"
+    value = random_password.kong_postgresql[0].result
+    type  = "string"
   }
 
   set {

@@ -40,23 +40,21 @@ variable "cluster_version" {
   }
 }
 
-variable "cluster_admin_arns" {
-  description = "List of IAM ARNs for cluster admin access"
+variable "cluster_endpoint_public_access_cidrs" {
+  description = "CIDR blocks allowed to reach the public EKS API endpoint. No default on purpose: include the address you run Terraform from. An empty list turns the public endpoint off (private access only)."
   type        = list(string)
-  default     = ["arn:aws:iam::751115992403:user/debanjan"]
+
+  validation {
+    condition     = alltrue([for c in var.cluster_endpoint_public_access_cidrs : can(cidrhost(c, 0))])
+    error_message = "Each entry must be a valid CIDR block, such as 203.0.113.10/32."
+  }
 }
 
-# Initial Node Group Configuration
-variable "initial_node_instance_type" {
-  description = "Instance type for initial node group"
-  type        = string
-  default     = "t3.xlarge"
-}
-
-variable "initial_node_disk_size" {
-  description = "Disk size for initial node group"
-  type        = number
-  default     = 100
+# cert-manager DNS-01 scope
+variable "hosted_zone_ids" {
+  description = "Route 53 hosted zone IDs (such as Z0123456789ABCDEFGHIJ) that cert-manager may change records in. Required when enable_cert_manager is true."
+  type        = list(string)
+  default     = []
 }
 
 # Feature toggles for Helm charts
@@ -97,9 +95,9 @@ variable "enable_metrics_server" {
 }
 
 variable "enable_karpenter" {
-  description = "Enable Karpenter"
+  description = "Enable Karpenter. Off by default: this code does not create the SQS interruption queue, the node IAM role and its access entry, or the security group discovery tag Karpenter needs. See the README."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "enable_ingress_nginx" {

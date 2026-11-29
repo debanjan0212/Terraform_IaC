@@ -2,6 +2,13 @@
 # Prometheus, Grafana, Alertmanager, Loki, and Promtail
 
 # 1. Kube-Prometheus-Stack (Prometheus + Grafana + Alertmanager)
+resource "random_password" "grafana_admin" {
+  count = var.enable_monitoring_stack ? 1 : 0
+
+  length  = 24
+  special = false # Helm --set parsing splits on commas and treats backslashes as escapes
+}
+
 resource "helm_release" "kube_prometheus_stack" {
   count = var.enable_monitoring_stack ? 1 : 0
 
@@ -101,7 +108,6 @@ resource "helm_release" "kube_prometheus_stack" {
       # Grafana Configuration
       grafana = {
         enabled = true
-        adminPassword = "changeme"  # Change this!
         persistence = {
           enabled          = true
           storageClassName = "gp3"
@@ -177,6 +183,12 @@ resource "helm_release" "kube_prometheus_stack" {
       }
     })
   ]
+
+  set_sensitive {
+    name  = "grafana.adminPassword"
+    value = random_password.grafana_admin[0].result
+    type  = "string"
+  }
 
   depends_on = [
     helm_release.esign_platform

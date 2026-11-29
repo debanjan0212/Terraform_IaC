@@ -143,18 +143,25 @@ resource "aws_iam_policy" "cert_manager_policy" {
     Statement = [
       {
         Effect = "Allow"
-        Action = ["route53:GetChange", "route53:ListHostedZones"]
+        Action = ["route53:GetChange", "route53:ListHostedZones", "route53:ListHostedZonesByName"]
         Resource = "*"
       },
       {
-        Effect = "Allow"
-        Action = ["route53:ChangeResourceRecordSets", "route53:ListResourceRecordSets"]
-        Resource = "arn:aws:route53:::hostedzone/*"
+        Effect   = "Allow"
+        Action   = ["route53:ChangeResourceRecordSets", "route53:ListResourceRecordSets"]
+        Resource = [for id in var.hosted_zone_ids : "arn:aws:route53:::hostedzone/${id}"]
       }
     ]
   })
 
   tags = local.common_tags
+
+  lifecycle {
+    precondition {
+      condition     = length(var.hosted_zone_ids) > 0
+      error_message = "Set hosted_zone_ids to the Route 53 zones cert-manager may change, or set enable_cert_manager = false."
+    }
+  }
 }
 
 # 6. Karpenter Controller IRSA Role
@@ -170,7 +177,8 @@ module "karpenter_irsa_role" {
 
   # Node IAM role ARNs for Karpenter
   karpenter_controller_node_iam_role_arns = [
-    module.eks.eks_managed_node_groups["initial"].iam_role_arn
+    module.eks.eks_managed_node_groups["platform"].iam_role_arn,
+    module.eks.eks_managed_node_groups["application"].iam_role_arn
   ]
 
   oidc_providers = {

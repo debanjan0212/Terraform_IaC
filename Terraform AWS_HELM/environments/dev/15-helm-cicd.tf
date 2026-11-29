@@ -2,6 +2,13 @@
 # Jenkins and ArgoCD for CI/CD pipelines
 
 # 1. Jenkins (CI/CD Server)
+resource "random_password" "jenkins_admin" {
+  count = var.enable_jenkins ? 1 : 0
+
+  length  = 24
+  special = false # Helm --set parsing splits on commas and treats backslashes as escapes
+}
+
 resource "helm_release" "jenkins" {
   count = var.enable_jenkins ? 1 : 0
 
@@ -20,9 +27,6 @@ resource "helm_release" "jenkins" {
   values = [
     yamlencode({
       controller = {
-        admin = {
-          password = "changeme"  # Change this!
-        }
         
         serviceType = "LoadBalancer"
         serviceAnnotations = {
@@ -83,6 +87,12 @@ resource "helm_release" "jenkins" {
       }
     })
   ]
+
+  set_sensitive {
+    name  = "controller.admin.password"
+    value = random_password.jenkins_admin[0].result
+    type  = "string"
+  }
 
   depends_on = [
     helm_release.esign_platform

@@ -12,8 +12,9 @@ module "eks" {
   control_plane_subnet_ids = module.vpc.private_subnets
 
   # Cluster endpoint access
-  cluster_endpoint_private_access = true
-  cluster_endpoint_public_access  = true
+  cluster_endpoint_private_access      = true
+  cluster_endpoint_public_access       = length(var.cluster_endpoint_public_access_cidrs) > 0
+  cluster_endpoint_public_access_cidrs = var.cluster_endpoint_public_access_cidrs
 
   # Enable IRSA
   enable_irsa = true
@@ -94,22 +95,6 @@ module "eks" {
     #   })
     # }
   }
-
-  # Admin access entry - Remove if already exists
-  # access_entries = {
-  #   admin = {
-  #     principal_arn = var.cluster_admin_arns[0]
-  #     type          = "STANDARD"
-  #     policy_associations = {
-  #       admin = {
-  #         policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
-  #         access_scope = {
-  #           type = "cluster"
-  #         }
-  #       }
-  #     }
-  #   }
-  # }
 
   # Platform node group for system services (Jenkins, ArgoCD, etc.)
   eks_managed_node_groups = {
