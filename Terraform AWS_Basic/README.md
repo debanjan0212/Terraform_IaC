@@ -217,3 +217,22 @@ helm list --all-namespaces
 
 ## 📄 License
 This project is licensed under the MIT License.
+
+## 🔐 Secrets, state and API access
+
+- **Generated passwords.** Terraform generates the Kong PostgreSQL password with `random_password`. No password is written in the code. Generated values are stored in Terraform state, so the state bucket must stay encrypted and private: keep `encrypt = true` in `01-backend.tf`, block public access on the bucket, and give read access only to the people and pipelines that run Terraform. To read them:
+
+  ```bash
+  kubectl -n kong get secret kong-postgresql -o jsonpath='{.data.password}' | base64 -d
+  ```
+
+- **EKS API allow-list.** `cluster_endpoint_public_access_cidrs` has no default. Set it to the CIDR blocks that may reach the public API endpoint, including the address you run Terraform from. An empty list turns the public endpoint off. Terraform then has to run from inside the VPC (VPN or bastion), because the Helm and Kubernetes providers talk to the API.
+- **cert-manager's Route 53 scope.** `hosted_zone_ids` lists the hosted zones cert-manager may change records in. While `enable_cert_manager = true`, plan stops if the list is empty.
+- **Karpenter is off by default.** The chart and its controller role are in the code, but the SQS interruption queue, the node IAM role and its EKS access entry, and the `karpenter.sh/discovery` tag on the node security group are not. The managed node groups in `06-eks.tf` run everything. To use Karpenter, add the `terraform-aws-modules/eks/aws//modules/karpenter` submodule, point the chart at its queue and roles, then set `enable_karpenter = true`.
+
+Smallest `terraform.tfvars`:
+
+```hcl
+cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"]
+hosted_zone_ids                      = ["Z0123456789ABCDEFGHIJ"]
+```
